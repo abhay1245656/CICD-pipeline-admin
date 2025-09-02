@@ -1,0 +1,177 @@
+name: Export Resources from Source Environments
+
+permissions:
+  contents: write
+
+on:
+  workflow_dispatch:
+    inputs:
+      source_env:
+        description: 'Source environment to export resources from'
+        required: true
+        type: choice
+        options:
+          - 'dev'
+          - 'uat'
+          - 'train'
+          - 'prod'
+        default: 'N/A'
+      export_flows:
+        description: 'Whether to export flows'
+        required: true
+        type: boolean
+        default: true
+      export_scripts:
+        description: 'Whether to export scripts'
+        required: true
+        type: boolean
+        default: true
+
+jobs:
+  export-flows:
+    name: Export Flows From Source (${{ github.event.inputs.source_env }})
+    if: ${{ github.event.inputs.export_flows == 'true' && github.event.inputs.source_env != 'N/A' }}
+    runs-on: ubuntu-latest
+    env:
+      ARM_ACCESS_KEY: ${{ secrets.ARM_ACCESS_KEY }}
+      GENESYSCLOUD_OAUTHCLIENT_ID: ${{ secrets[github.event.inputs.source_env == 'dev' && 'DEV_GENESYSCLOUD_OAUTHCLIENT_ID' || github.event.inputs.source_env == 'uat' && 'UAT_GENESYSCLOUD_OAUTHCLIENT_ID' || github.event.inputs.source_env == 'train' && 'TRAIN_GENESYSCLOUD_OAUTHCLIENT_ID' || github.event.inputs.source_env == 'prod' && 'PROD_GENESYSCLOUD_OAUTHCLIENT_ID'] }}
+      GENESYSCLOUD_OAUTHCLIENT_SECRET: ${{ secrets[github.event.inputs.source_env == 'dev' && 'DEV_GENESYSCLOUD_OAUTHCLIENT_SECRET' || github.event.inputs.source_env == 'uat' && 'UAT_GENESYSCLOUD_OAUTHCLIENT_SECRET' || github.event.inputs.source_env == 'train' && 'TRAIN_GENESYSCLOUD_OAUTHCLIENT_SECRET' || github.event.inputs.source_env == 'prod' && 'PROD_GENESYSCLOUD_OAUTHCLIENT_SECRET'] }}
+    outputs:
+      flows_exist: ${{ steps.check-flows.outputs.flows_exist }}
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v3
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install Python dependencies
+        run: pip install -r python_scripts/requirements.txt
+
+      - name: Set up Terraform
+        uses: hashicorp/setup-terraform@v2
+        with:
+          terraform_version: 1.12.2
+
+      - name: Export flows from source (${{ github.event.inputs.source_env }})
+        run: python python_scripts/export_flows.py --source ${{ github.event.inputs.source_env }}
+
+      - name: Check if module flow files exist
+        id: check-flows
+        run: |
+          if [ -f environments/${{ github.event.inputs.source_env }}/exportedflows.tf ] || [ -d environments/${{ github.event.inputs.source_env }}/architect_flows ]; then
+            echo "flows_exist=true" >> $GITHUB_OUTPUT
+          else
+            echo "flows_exist=false" >> $GITHUB_OUTPUT
+          fi
+
+      - name: Upload module flow files if they exist
+        if: steps.check-flows.outputs.flows_exist == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: exported-module-flows
+          path: |
+            environments/${{ github.event.inputs.source_env }}/exportedflows.tf
+            environments/${{ github.event.inputs.source_env }}/architect_flows/
+
+  export-scripts:
+    name: Export Scripts From Source (${{ github.event.inputs.source_env }})
+    if: ${{ github.event.inputs.export_scripts == 'true' && github.event.inputs.source_env != 'N/A' }}
+    runs-on: ubuntu-latest
+    env:
+      ARM_ACCESS_KEY: ${{ secrets.ARM_ACCESS_KEY }}
+      GENESYSCLOUD_OAUTHCLIENT_ID: ${{ secrets[github.event.inputs.source_env == 'dev' && 'DEV_GENESYSCLOUD_OAUTHCLIENT_ID' || github.event.inputs.source_env == 'uat' && 'UAT_GENESYSCLOUD_OAUTHCLIENT_ID' || github.event.inputs.source_env == 'train' && 'TRAIN_GENESYSCLOUD_OAUTHCLIENT_ID' || github.event.inputs.source_env == 'prod' && 'PROD_GENESYSCLOUD_OAUTHCLIENT_ID'] }}
+      GENESYSCLOUD_OAUTHCLIENT_SECRET: ${{ secrets[github.event.inputs.source_env == 'dev' && 'DEV_GENESYSCLOUD_OAUTHCLIENT_SECRET' || github.event.inputs.source_env == 'uat' && 'UAT_GENESYSCLOUD_OAUTHCLIENT_SECRET' || github.event.inputs.source_env == 'train' && 'TRAIN_GENESYSCLOUD_OAUTHCLIENT_SECRET' || github.event.inputs.source_env == 'prod' && 'PROD_GENESYSCLOUD_OAUTHCLIENT_SECRET'] }}
+    outputs:
+      scripts_exist: ${{ steps.check-scripts.outputs.scripts_exist }}
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v3
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install Python dependencies
+        run: pip install -r python_scripts/requirements.txt
+
+      - name: Set up Terraform
+        uses: hashicorp/setup-terraform@v2
+        with:
+          terraform_version: 1.12.2
+
+      - name: Export scripts from source (${{ github.event.inputs.source_env }})
+        run: python python_scripts/export_scripts.py --source ${{ github.event.inputs.source_env }}
+
+      - name: Check if module script files exist
+        id: check-scripts
+        run: |
+          if [ -f environments/${{ github.event.inputs.source_env }}/exportedscripts.tf ] || [ -d environments/${{ github.event.inputs.source_env }}/scripts ]; then
+            echo "scripts_exist=true" >> $GITHUB_OUTPUT
+          else
+            echo "scripts_exist=false" >> $GITHUB_OUTPUT
+          fi
+
+      - name: Upload module script files if they exist
+        if: steps.check-scripts.outputs.scripts_exist == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: exported-module-scripts
+          path: |
+            environments/${{ github.event.inputs.source_env }}/exportedscripts.tf
+            environments/${{ github.event.inputs.source_env }}/scripts/
+
+  commit-exports:
+    name: Commit and Push Exported Resources
+    if: ${{ always() }}
+    needs: [export-flows, export-scripts]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v3
+
+      - name: Download module flow files if they exist
+        if: needs.export-flows.outputs.flows_exist == 'true'
+        uses: actions/download-artifact@v4
+        with:
+          name: exported-module-flows
+          path: environments/${{ github.event.inputs.source_env }}/
+
+      - name: Download module script files if they exist
+        if: needs.export-scripts.outputs.scripts_exist == 'true'
+        uses: actions/download-artifact@v4
+        with:
+          name: exported-module-scripts
+          path: environments/${{ github.event.inputs.source_env }}/
+
+      - name: Commit & Push all exported resources
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+
+          if [ -f environments/${{ github.event.inputs.source_env }}/exportedflows.tf ]; then
+            git add environments/${{ github.event.inputs.source_env }}/exportedflows.tf
+          fi
+
+          if [ -d environments/${{ github.event.inputs.source_env }}/architect_flows ]; then
+            git add environments/${{ github.event.inputs.source_env }}/architect_flows/
+          fi
+
+          if [ -f environments/${{ github.event.inputs.source_env }}/exportedscripts.tf ]; then
+            git add environments/${{ github.event.inputs.source_env }}/exportedscripts.tf
+          fi
+
+          if [ -d environments/${{ github.event.inputs.source_env }}/scripts ]; then
+            git add environments/${{ github.event.inputs.source_env }}/scripts/
+          fi
+
+          git diff --staged --quiet || git commit -m "chore: update exported resources"
+          git stash push -u
+          git pull origin ${GITHUB_REF_NAME} --rebase
+          git stash pop || true
+          git push origin HEAD:${GITHUB_REF_NAME}
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

@@ -1,0 +1,88 @@
+name: .NET Core Full CI
+
+on:
+  workflow_dispatch:
+    inputs:
+      exported_resources_env:
+        description: 'Source environment where resources (e.g., flows, scripts) were originally exported from (Select environment you exported from previously, else choose same option as target environment)'
+        required: true
+        type: choice
+        options:
+          - 'dev'
+          - 'uat'
+          - 'train'
+          - 'prod'
+        default: 'N/A'
+      plan_apply_option:
+        description: 'Choose to plan and apply or only see the plan (no manual validation required)'
+        required: true
+        type: choice
+        options:
+          - 'plan and apply'
+          - 'plan only'
+        default: 'plan and apply'
+      target_env:
+        description: 'Target environment to plan/ apply to (will require manual validation if applying too)'
+        required: true
+        type: choice
+        options:
+          - 'dev'
+          - 'uat'
+          - 'train'
+          - 'prod'
+        default: 'N/A'
+  push:
+    branches: ["*"]           # Triggers on push to any branch
+  pull_request:
+    branches: ["*"]           # Triggers on PR to any branch
+  
+
+jobs:
+  build-and-test:
+
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Export Flows From Source (${{ github.event.inputs.source_env }}) 
+        run: |
+          flows="${{ github.event.inputs.export_flows }}"
+          scripts="${{ github.event.inputs.export_scripts }}"
+
+          if [[ "$flows" == "true" ]]; then
+            flow_status="present"
+          else
+            flow_status="nott present"
+          fi
+      
+          if [[ "$scripts" == "true" ]]; then
+            script_status="present"
+          else
+            script_status="not present"
+          fi
+
+          echo "Flows: $flow_status"
+          echo "Scripts: $script_status"
+
+
+      - name: Checkout code
+        uses: actions/checkout@v3
+
+      - name: Setup .NET SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'  # Replace with 6.0.x, 7.0.x as needed
+
+      - name: Restore dependencies
+        run: dotnet restore
+
+      - name: Build project
+        run: dotnet build --no-restore --configuration Release
+
+      - name: Run tests
+        run: dotnet test --no-restore --verbosity normal
+
+      
+
+
+     
+

@@ -1,0 +1,9 @@
+vm_outbound_script_id  = "98346286-9912-423b-a2ec-ffa367368a86"
+outbound_script_id_nav = "3bf2ab9f-2284-413f-ac22-f0a65d7bdb48"
+outbound_script_id_ns  = "3b02ad71-449f-4d88-8ef3-cecdd34419d4"
+outbound_script_id_ds  = "134ae85e-1cfc-4148-863d-6209225380ee"
+outbound_script_id_pas = "fd81d813-0353-4e84-b402-e004711362c2"
+outbound_script_id_cps = "041bdc94-80d5-4b77-8c90-d291f37254a4"
+trunkId                = ["ff84dc9e-e3e8-490d-b1cc-8c9e45c858db"]
+integration_id         = "2c2668e3-2f9f-461b-a85e-c32b5cb2133f"
+outbound_script_id     = "476c2b71-7429-11e4-9a5b-3f91746bffa3"

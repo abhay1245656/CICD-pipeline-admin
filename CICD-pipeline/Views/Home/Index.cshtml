@@ -1,0 +1,40 @@
+﻿@using CICD_pipeline.Models.Workflow
+@model List<WorkflowModel>
+@{
+    Layout = "_Layout";
+}
+<link href="~/css/index.css" rel="stylesheet" />
+<h2>GitHub Workflows</h2>
+
+<div class="main-container">
+    <table id="workflowTable" border="1">
+        <thead>
+            <tr>
+                <th>ID</th>
+                <th>Name</th>
+                <th>Path</th>
+                <th>State</th>
+                <th>Action</th>
+            </tr>
+        </thead>
+        <tbody>
+        </tbody>
+        <tbody id="workflowBody">
+        </tbody>
+    </table>
+    <div id="DynamicModel" class="modal">
+        <div class="modal-content" id="modelContent">
+        </div>
+    </div>
+
+    <div id="loader" class="loader" style="display:none;"></div>
+
+    <div id="statusDiv" style="padding-left:10px;"></div>
+
+</div>
+
+<div id="statusLogs">
+    <p>No logs found!</p>
+</div>
+
+<script src="~/js/index.js"></script>
